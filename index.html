@@ -181,29 +181,14 @@ tr:last-child td{border-bottom:none;}
     <div class="modal-title">⚙️ Kelola Master Barang</div>
     <div id="mExist" class="hidden">
       <div class="alert a-ok" id="mExistTxt"></div>
-      <button type="button" class="btn btn-o btn-sm" style="width:auto;margin-bottom:12px" id="btnClearMaster">🗑️ Hapus & Upload Ulang</button>
-      <div class="text-xs" style="margin-bottom:10px">Tombol di atas tidak bisa ditap? Tap teks ini sebagai cara lain: <span id="btnClearMasterAlt" style="color:#2b7de9;font-weight:700;text-decoration:underline;cursor:pointer">Hapus master sekarang</span></div>
+      <button type="button" class="btn btn-p" style="margin-bottom:12px" id="btnFetchMaster2">🔄 Refresh dari Google Sheets</button>
+      <div id="mFetchStatus2" class="text-xs mt"></div>
       <div class="divider"></div>
     </div>
     <div id="mUpSec">
-      <div class="alert a-info">Upload file CSV/Excel master barang berisi kode, nama, dan konversi satuan.</div>
-      <div class="upload-area" id="mArea">
-        <input type="file" id="mFile" accept=".xlsx,.xls,.csv">
-        <div class="up-icon">📂</div>
-        <div class="up-label">Tap untuk upload Master Barang</div>
-        <div class="up-name" id="mFileName"></div>
-      </div>
-      <div id="mMap" class="hidden mt">
-        <div class="sec-title">Petakan Kolom Master</div>
-        <div class="map-row"><label>Kode Barang *</label><select id="m_kode"></select></div>
-        <div class="map-row"><label>Nama Barang *</label><select id="m_nama"></select></div>
-        <div class="divider"></div>
-        <div class="sec-title">Konversi Satuan (rasio ke PCS)</div>
-        <div class="map-row"><label>Kolom CTN <span style="font-weight:400;text-transform:none">(1 CTN = berapa PCS)</span></label><select id="m_ctn"></select></div>
-        <div class="map-row"><label>Kolom PAC <span style="font-weight:400;text-transform:none">(1 PAC = berapa PCS, kosongkan/isi 1 jika tidak ada)</span></label><select id="m_pac"><option value="">— Tidak ada —</option></select></div>
-        <div class="alert a-info" style="margin-top:8px">ℹ️ Nama satuan transaksi otomatis dianggap <b>CTN</b>, <b>PAC</b>, <b>PCS</b> (sesuai isi kolom Satuan di file transaksi kamu).</div>
-        <button class="btn btn-p mt" id="btnConfirmMaster">💾 Simpan Master Barang</button>
-      </div>
+      <div class="alert a-info">Master barang diambil otomatis dari Google Sheets terpusat — tidak perlu upload manual.</div>
+      <button type="button" class="btn btn-p" id="btnFetchMaster">🔄 Ambil / Refresh Master dari Google Sheets</button>
+      <div id="mFetchStatus" class="text-xs mt"></div>
     </div>
   </div>
 </div>
@@ -215,10 +200,57 @@ async function sGet(k){try{const r=await window.storage.get(k);return r?JSON.par
 async function sSet(k,v){try{await window.storage.set(k,JSON.stringify(v));}catch(e){console.error(e);}}
 async function sDel(k){try{await window.storage.delete(k);}catch{}}
 
+// GANTI URL INI dengan URL Web App Google Apps Script kamu
+const MASTER_API_URL = 'https://script.google.com/macros/s/AKfycbztpAPrA-_grUDUSbD9DyHcn8Iw2GKsYz_ZMD9QvXf6T3iOymXNmocCvZd81zUuR6N-/exec';
+
 async function init(){
   const d=await sGet('master_data'), m=await sGet('master_meta');
   if(d&&m){masterData=d;masterMeta=m;showOK();}
   else showEmpty();
+}
+
+function setFetchStatus(msg,isErr){
+  ['mFetchStatus','mFetchStatus2'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el){el.textContent=msg;el.style.color=isErr?'#e53e3e':'#718096';}
+  });
+}
+
+async function fetchMaster(){
+  setFetchStatus('⏳ Mengambil data dari Google Sheets...',false);
+  try{
+    const res=await fetch(MASTER_API_URL,{cache:'no-store'});
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const rows=await res.json();
+    if(!Array.isArray(rows)||!rows.length) throw new Error('Data kosong / format tidak sesuai');
+
+    const kK='KODE SKU REG', nK='Nama Barang', ctnK='CTN', pacK='PAC';
+    const newMaster={};
+    let dup=0, skip=0;
+    rows.forEach(r=>{
+      const k=str(r[kK]); if(!k){skip++;return;}
+      if(newMaster[k]) dup++;
+      const ctnVal=num(r[ctnK])||1;
+      const pacVal=num(r[pacK]);
+      newMaster[k]={
+        ctnToPcs:ctnVal,
+        pacToPcs:(pacVal===ctnVal)?0:pacVal,
+        satuanBesar:'CTN', satuanSedang:'PAC', satuanKecil:'PCS',
+        nama:str(r[nK])||k
+      };
+    });
+    masterData=newMaster;
+    const count=Object.keys(masterData).length;
+    const now=new Date().toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    masterMeta={count,savedAt:now};
+    await sSet('master_data',masterData);
+    await sSet('master_meta',masterMeta);
+    showOK();
+    setFetchStatus(`✅ ${count} barang berhasil diambil${dup?` (${dup} kode duplikat ditimpa)`:''}${skip?`, ${skip} baris kode kosong dilewati`:''}`,false);
+  }catch(err){
+    console.error(err);
+    setFetchStatus('❌ Gagal mengambil data: '+err.message,true);
+  }
 }
 
 function showOK(){
@@ -240,68 +272,9 @@ function openModal(){
   document.getElementById('mExist').classList.toggle('hidden',!has);
   document.getElementById('mUpSec').classList.toggle('hidden',has);
   if(has) document.getElementById('mExistTxt').innerHTML=`✅ <b>${masterMeta.count} barang</b> tersimpan · ${masterMeta.savedAt}`;
-  // re-bind tombol clear setiap kali modal dibuka, untuk memastikan listener selalu aktif
-  const btn=document.getElementById('btnClearMaster');
-  btn.onclick=function(e){e.preventDefault();e.stopPropagation();clearMaster();};
-  const btnAlt=document.getElementById('btnClearMasterAlt');
-  btnAlt.onclick=function(e){e.preventDefault();e.stopPropagation();clearMaster();};
+  setFetchStatus('',false);
 }
 function closeModal(){document.getElementById('masterModal').classList.remove('show');}
-async function clearMaster(){
-  masterData={};masterMeta={};
-  await sDel('master_data');await sDel('master_meta');
-  document.getElementById('mExist').classList.add('hidden');
-  document.getElementById('mUpSec').classList.remove('hidden');
-  document.getElementById('mMap').classList.add('hidden');
-  document.getElementById('mFileName').textContent='';
-  document.getElementById('mArea').classList.remove('done');
-  document.getElementById('mFile').value='';
-  showEmpty();
-}
-
-function loadMaster(input){
-  const file=input.files[0];if(!file)return;
-  document.getElementById('mFileName').textContent='📄 '+file.name;
-  document.getElementById('mArea').classList.add('done');
-  parseFile(file,(headers,rows)=>{
-    window._mRows=rows;
-    const optDef=[{v:'',l:'— Pilih —'}];
-    ['m_kode','m_nama','m_ctn'].forEach(id=>fillSel(document.getElementById(id),headers,optDef));
-    fillSel(document.getElementById('m_pac'),headers,[{v:'',l:'— Tidak ada —'}]);
-    guess('m_kode',headers,['kode sku reg','kode','sku','code','id']);
-    guess('m_nama',headers,['nama barang','nama','name','produk','deskripsi']);
-    guess('m_ctn',headers,['ctn','crt','karton','carton']);
-    guess('m_pac',headers,['pac','pack','box']);
-    document.getElementById('mMap').classList.remove('hidden');
-  });
-}
-
-async function confirmMaster(){
-  const rows=window._mRows;
-  const kK=v('m_kode'),nK=v('m_nama'),ctnK=v('m_ctn'),pacK=v('m_pac');
-  if(!kK||!nK||!ctnK){alert('Harap pilih kolom Kode, Nama, dan CTN!');return;}
-  masterData={};
-  rows.forEach(r=>{
-    const k=str(r[kK]);if(!k)return;
-    const ctnVal=num(r[ctnK])||1;
-    const pacVal=pacK?(num(r[pacK])||1):1;
-    masterData[k]={
-      ctnToPcs:ctnVal,
-      pacToPcs: (pacVal===ctnVal) ? 0 : pacVal, // kalau PAC sama dengan CTN, anggap tidak ada PAC
-      satuanBesar:'CTN',
-      satuanSedang:'PAC',
-      satuanKecil:'PCS',
-      nama:str(r[nK])||k
-    };
-  });
-  const count=Object.keys(masterData).length;
-  const now=new Date().toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
-  masterMeta={count,savedAt:now};
-  await sSet('master_data',masterData);
-  await sSet('master_meta',masterMeta);
-  showOK();closeModal();
-  alert(`✅ ${count} barang berhasil disimpan!`);
-}
 
 function loadTx(input){
   const file=input.files[0];if(!file)return;
@@ -500,10 +473,8 @@ function scroll(id){setTimeout(()=>document.getElementById(id).scrollIntoView({b
 // Event wiring (no inline onclick to avoid string-injection issues with store names)
 document.getElementById('btnOpenModal').addEventListener('click',openModal);
 document.getElementById('btnCloseModal').addEventListener('click',closeModal);
-document.getElementById('btnClearMaster').addEventListener('click',clearMaster);
-document.getElementById('mFile').addEventListener('change',function(){loadMaster(this);});
-document.getElementById('mArea').addEventListener('click',()=>document.getElementById('mFile').click());
-document.getElementById('btnConfirmMaster').addEventListener('click',confirmMaster);
+document.getElementById('btnFetchMaster').addEventListener('click',fetchMaster);
+document.getElementById('btnFetchMaster2').addEventListener('click',fetchMaster);
 document.getElementById('txFile').addEventListener('change',function(){loadTx(this);});
 document.getElementById('txArea').addEventListener('click',()=>document.getElementById('txFile').click());
 document.getElementById('btnConfirmTx').addEventListener('click',confirmTx);
