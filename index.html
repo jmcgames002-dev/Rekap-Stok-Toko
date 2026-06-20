@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Rekap Stok</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',sans-serif;background:#f0f4f8;color:#1a202c;font-size:14px;}
+.header{background:linear-gradient(135deg,#1a56a0,#2b7de9);color:white;padding:16px;}
+.header h1{font-size:18px;font-weight:700;}
+.header p{font-size:12px;opacity:.8;margin-top:3px;}
+.master-bar{background:white;border-bottom:1px solid #e2e8f0;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.master-status{display:flex;align-items:center;gap:8px;font-size:12px;}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.dot.ok{background:#38a169;}.dot.none{background:#e53e3e;}
+.master-info{color:#4a5568;font-size:12px;}
+.master-info b{color:#2d3748;}
+.btn-xs{padding:5px 10px;font-size:11px;font-weight:600;border-radius:6px;border:none;cursor:pointer;background:#e2e8f0;color:#4a5568;}
+.container{padding:12px;max-width:600px;margin:0 auto;}
+.steps-row{display:flex;gap:6px;margin-bottom:12px;}
+.sp{flex:1;text-align:center;padding:8px 4px;border-radius:8px;font-size:11px;font-weight:600;background:#e2e8f0;color:#718096;}
+.sp.active{background:#2b7de9;color:white;}
+.sp.done{background:#38a169;color:white;}
+.sp .n{display:block;font-size:15px;margin-bottom:2px;}
+.card{background:white;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);}
+.card-title{font-size:14px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:6px;}
+.badge{background:#2b7de9;color:white;font-size:10px;padding:2px 7px;border-radius:20px;font-weight:700;}
+.upload-area{border:2px dashed #cbd5e0;border-radius:10px;padding:20px 12px;text-align:center;cursor:pointer;transition:.2s;}
+.upload-area:hover{border-color:#2b7de9;background:#ebf8ff;}
+.upload-area.done{border-color:#38a169;background:#f0fff4;}
+.upload-area input{display:none;}
+.up-icon{font-size:28px;margin-bottom:6px;}
+.up-label{font-size:13px;color:#718096;}
+.up-name{font-size:12px;font-weight:600;color:#2d3748;margin-top:4px;}
+.map-row{margin-bottom:10px;}
+.map-row label{display:block;font-size:11px;font-weight:600;color:#718096;margin-bottom:4px;text-transform:uppercase;}
+.map-row select{width:100%;padding:9px 10px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:13px;background:white;}
+.sec-title{font-size:12px;font-weight:700;color:#4a5568;padding:8px 0 4px;border-bottom:1px solid #f0f0f0;margin-bottom:8px;}
+.btn{width:100%;padding:12px;border-radius:10px;font-size:14px;font-weight:700;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;}
+.btn-p{background:#2b7de9;color:white;}.btn-p:hover{background:#1a56a0;}
+.btn-s{background:#38a169;color:white;}.btn-s:hover{background:#276749;}
+.btn-o{background:white;color:#4a5568;border:1.5px solid #e2e8f0;}
+.btn-sm{width:auto;padding:8px 14px;font-size:13px;}
+.btn-row{display:flex;gap:8px;margin-top:10px;}
+.store-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.si{border:1.5px solid #e2e8f0;border-radius:8px;padding:10px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:.15s;}
+.si:active{transform:scale(.97);}
+.si.sel{border-color:#2b7de9;background:#ebf8ff;}
+.si-chk{width:18px;height:18px;border:2px solid #cbd5e0;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;}
+.si.sel .si-chk{background:#2b7de9;border-color:#2b7de9;color:white;}
+.si-name{font-size:12px;font-weight:600;color:#2d3748;line-height:1.3;}
+.store-meta{font-size:12px;color:#718096;margin-bottom:10px;}
+.store-act{display:flex;gap:8px;margin-bottom:10px;}
+.sum-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}
+.sum-box{background:#ebf8ff;border-radius:8px;padding:10px;text-align:center;}
+.sum-n{font-size:20px;font-weight:800;color:#1a56a0;}
+.sum-l{font-size:10px;color:#718096;margin-top:2px;}
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:8px;border:1px solid #e2e8f0;}
+table{width:100%;border-collapse:collapse;font-size:12px;min-width:340px;}
+th{background:#1a56a0;color:white;padding:9px 8px;text-align:left;font-size:11px;white-space:nowrap;}
+th.r{text-align:center;}
+td{padding:9px 8px;border-bottom:1px solid #f0f0f0;}
+td.qty{text-align:center;font-weight:700;color:#1a56a0;font-size:13px;}
+tr:last-child td{border-bottom:none;}
+.kode-cell{font-size:11px;color:#718096;}
+.nama-cell{font-size:13px;font-weight:600;color:#2d3748;}
+.search-wrap{position:relative;margin-bottom:10px;}
+.search-wrap input{width:100%;padding:10px 12px 10px 36px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:13px;}
+.search-wrap input:focus{outline:none;border-color:#2b7de9;}
+.s-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:16px;color:#a0aec0;}
+.alert{padding:10px 12px;border-radius:8px;font-size:12px;margin-bottom:10px;}
+.a-info{background:#ebf8ff;color:#1a56a0;border:1px solid #bee3f8;}
+.a-ok{background:#f0fff4;color:#276749;border:1px solid #c6f6d5;}
+.a-warn{background:#fffbeb;color:#744210;border:1px solid #fde68a;}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:flex-end;justify-content:center;}
+.modal-bg.show{display:flex;}
+.modal{background:white;border-radius:16px 16px 0 0;padding:20px 16px;width:100%;max-width:600px;max-height:90vh;overflow-y:auto;}
+.modal-title{font-size:15px;font-weight:700;margin-bottom:14px;}
+.modal-close{float:right;font-size:20px;cursor:pointer;color:#718096;background:none;border:none;}
+.hidden{display:none;}
+.mt{margin-top:10px;}
+.divider{height:1px;background:#f0f0f0;margin:12px 0;}
+.text-xs{font-size:11px;color:#718096;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📦 Rekap Stok Multi-Toko</h1>
+  <p>Rekap otomatis berdasarkan data transaksi toko</p>
+</div>
+
+<div class="master-bar">
+  <div class="master-status">
+    <div class="dot" id="mDot"></div>
+    <div class="master-info" id="mInfo">Memuat...</div>
+  </div>
+  <button class="btn-xs" id="btnOpenModal">⚙️ Kelola Master</button>
+</div>
+
+<div class="container">
+  <div class="steps-row">
+    <div class="sp" id="sp1"><span class="n">1</span>Master</div>
+    <div class="sp" id="sp2"><span class="n">2</span>Transaksi</div>
+    <div class="sp" id="sp3"><span class="n">3</span>Toko</div>
+    <div class="sp" id="sp4"><span class="n">4</span>Rekap</div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="card" id="card2">
+    <div class="card-title">🏪 Upload Data Transaksi <span class="badge">STEP 2</span></div>
+    <div class="alert a-warn hidden" id="noMasterAlert">⚠️ Master barang belum ada. Tap <b>⚙️ Kelola Master</b> dulu.</div>
+    <div class="upload-area" id="txArea">
+      <input type="file" id="txFile" accept=".xlsx,.xls,.csv">
+      <div class="up-icon">📂</div>
+      <div class="up-label">Tap untuk upload file transaksi</div>
+      <div class="text-xs" style="margin-top:4px">Excel (.xlsx/.xls) atau CSV</div>
+      <div class="up-name" id="txName"></div>
+    </div>
+    <div id="txMap" class="hidden mt">
+      <div class="sec-title">Petakan Kolom Transaksi</div>
+      <div class="map-row"><label>Kode Barang *</label><select id="t_kode"></select></div>
+      <div class="map-row"><label>Nama Toko *</label><select id="t_toko"></select></div>
+      <div class="map-row"><label>Jumlah / Qty *</label><select id="t_qty"></select></div>
+      <div class="map-row"><label>Satuan <span style="font-weight:400;text-transform:none">(opsional)</span></label><select id="t_sat"><option value="">— Tidak ada —</option></select></div>
+      <button class="btn btn-p mt" id="btnConfirmTx">✅ Konfirmasi & Lanjut</button>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="card hidden" id="card3">
+    <div class="card-title">🏬 Pilih Toko <span class="badge">STEP 3</span></div>
+    <div class="store-act">
+      <button class="btn btn-o btn-sm" id="btnSelAll">Pilih Semua</button>
+      <button class="btn btn-o btn-sm" id="btnSelNone">Hapus Semua</button>
+    </div>
+    <div class="store-meta" id="storeMeta"></div>
+    <div class="store-grid" id="storeGrid"></div>
+    <button class="btn btn-p" id="btnBuatRekap">🔄 Buat Rekap</button>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="card hidden" id="card4">
+    <div class="card-title">📊 Hasil Rekap <span class="badge">STEP 4</span></div>
+    <div class="alert a-ok" id="rekapInfo"></div>
+    <div class="sum-row" id="sumRow"></div>
+    <div class="search-wrap">
+      <span class="s-icon">🔍</span>
+      <input type="text" id="srch" placeholder="Cari kode atau nama barang...">
+    </div>
+    <button class="btn btn-s btn-sm" style="margin-bottom:10px" id="btnExport">⬇️ Export CSV</button>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Barang</th>
+          <th class="r" id="thB">Karton</th>
+          <th class="r" id="thS">Box</th>
+          <th class="r" id="thK">Pcs</th>
+        </tr></thead>
+        <tbody id="rekapBody"></tbody>
+      </table>
+    </div>
+    <button class="btn btn-o mt" id="btnReset">🔄 Rekap Ulang</button>
+    <div class="divider"></div>
+    <div class="sec-title">🔍 Debug Cek Kode Barang</div>
+    <div class="search-wrap">
+      <span class="s-icon">🔎</span>
+      <input type="text" id="dbgKode" placeholder="Masukkan kode barang, mis: 300371">
+    </div>
+    <button class="btn btn-o btn-sm" id="btnDebug" style="margin-bottom:10px">Cek Detail Hitungan</button>
+    <pre id="dbgOut" style="background:#1a202c;color:#a0f0c0;padding:10px;border-radius:8px;font-size:11px;white-space:pre-wrap;display:none;"></pre>
+  </div>
+</div>
+
+<!-- MODAL MASTER -->
+<div class="modal-bg" id="masterModal">
+  <div class="modal">
+    <button class="modal-close" id="btnCloseModal">✕</button>
+    <div class="modal-title">⚙️ Kelola Master Barang</div>
+    <div id="mExist" class="hidden">
+      <div class="alert a-ok" id="mExistTxt"></div>
+      <button type="button" class="btn btn-o btn-sm" style="width:auto;margin-bottom:12px" id="btnClearMaster">🗑️ Hapus & Upload Ulang</button>
+      <div class="text-xs" style="margin-bottom:10px">Tombol di atas tidak bisa ditap? Tap teks ini sebagai cara lain: <span id="btnClearMasterAlt" style="color:#2b7de9;font-weight:700;text-decoration:underline;cursor:pointer">Hapus master sekarang</span></div>
+      <div class="divider"></div>
+    </div>
+    <div id="mUpSec">
+      <div class="alert a-info">Upload file CSV/Excel master barang berisi kode, nama, dan konversi satuan.</div>
+      <div class="upload-area" id="mArea">
+        <input type="file" id="mFile" accept=".xlsx,.xls,.csv">
+        <div class="up-icon">📂</div>
+        <div class="up-label">Tap untuk upload Master Barang</div>
+        <div class="up-name" id="mFileName"></div>
+      </div>
+      <div id="mMap" class="hidden mt">
+        <div class="sec-title">Petakan Kolom Master</div>
+        <div class="map-row"><label>Kode Barang *</label><select id="m_kode"></select></div>
+        <div class="map-row"><label>Nama Barang *</label><select id="m_nama"></select></div>
+        <div class="divider"></div>
+        <div class="sec-title">Konversi Satuan (rasio ke PCS)</div>
+        <div class="map-row"><label>Kolom CTN <span style="font-weight:400;text-transform:none">(1 CTN = berapa PCS)</span></label><select id="m_ctn"></select></div>
+        <div class="map-row"><label>Kolom PAC <span style="font-weight:400;text-transform:none">(1 PAC = berapa PCS, kosongkan/isi 1 jika tidak ada)</span></label><select id="m_pac"><option value="">— Tidak ada —</option></select></div>
+        <div class="alert a-info" style="margin-top:8px">ℹ️ Nama satuan transaksi otomatis dianggap <b>CTN</b>, <b>PAC</b>, <b>PCS</b> (sesuai isi kolom Satuan di file transaksi kamu).</div>
+        <button class="btn btn-p mt" id="btnConfirmMaster">💾 Simpan Master Barang</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let masterData={}, masterMeta={}, txRows=[], txHeaders=[], storeList=[], selStores=new Set(), rekapRes=[];
+
+async function sGet(k){try{const r=await window.storage.get(k);return r?JSON.parse(r.value):null;}catch{return null;}}
+async function sSet(k,v){try{await window.storage.set(k,JSON.stringify(v));}catch(e){console.error(e);}}
+async function sDel(k){try{await window.storage.delete(k);}catch{}}
+
+async function init(){
+  const d=await sGet('master_data'), m=await sGet('master_meta');
+  if(d&&m){masterData=d;masterMeta=m;showOK();}
+  else showEmpty();
+}
+
+function showOK(){
+  document.getElementById('mDot').className='dot ok';
+  document.getElementById('mInfo').innerHTML=`<b>${masterMeta.count} barang</b> · Update: ${masterMeta.savedAt}`;
+  document.getElementById('noMasterAlert').classList.add('hidden');
+  setStep(1);
+}
+function showEmpty(){
+  document.getElementById('mDot').className='dot none';
+  document.getElementById('mInfo').textContent='Master barang belum ada';
+  document.getElementById('noMasterAlert').classList.remove('hidden');
+  setStep(0);
+}
+
+function openModal(){
+  document.getElementById('masterModal').classList.add('show');
+  const has=Object.keys(masterData).length>0;
+  document.getElementById('mExist').classList.toggle('hidden',!has);
+  document.getElementById('mUpSec').classList.toggle('hidden',has);
+  if(has) document.getElementById('mExistTxt').innerHTML=`✅ <b>${masterMeta.count} barang</b> tersimpan · ${masterMeta.savedAt}`;
+  // re-bind tombol clear setiap kali modal dibuka, untuk memastikan listener selalu aktif
+  const btn=document.getElementById('btnClearMaster');
+  btn.onclick=function(e){e.preventDefault();e.stopPropagation();clearMaster();};
+  const btnAlt=document.getElementById('btnClearMasterAlt');
+  btnAlt.onclick=function(e){e.preventDefault();e.stopPropagation();clearMaster();};
+}
+function closeModal(){document.getElementById('masterModal').classList.remove('show');}
+async function clearMaster(){
+  masterData={};masterMeta={};
+  await sDel('master_data');await sDel('master_meta');
+  document.getElementById('mExist').classList.add('hidden');
+  document.getElementById('mUpSec').classList.remove('hidden');
+  document.getElementById('mMap').classList.add('hidden');
+  document.getElementById('mFileName').textContent='';
+  document.getElementById('mArea').classList.remove('done');
+  document.getElementById('mFile').value='';
+  showEmpty();
+}
+
+function loadMaster(input){
+  const file=input.files[0];if(!file)return;
+  document.getElementById('mFileName').textContent='📄 '+file.name;
+  document.getElementById('mArea').classList.add('done');
+  parseFile(file,(headers,rows)=>{
+    window._mRows=rows;
+    const optDef=[{v:'',l:'— Pilih —'}];
+    ['m_kode','m_nama','m_ctn'].forEach(id=>fillSel(document.getElementById(id),headers,optDef));
+    fillSel(document.getElementById('m_pac'),headers,[{v:'',l:'— Tidak ada —'}]);
+    guess('m_kode',headers,['kode sku reg','kode','sku','code','id']);
+    guess('m_nama',headers,['nama barang','nama','name','produk','deskripsi']);
+    guess('m_ctn',headers,['ctn','crt','karton','carton']);
+    guess('m_pac',headers,['pac','pack','box']);
+    document.getElementById('mMap').classList.remove('hidden');
+  });
+}
+
+async function confirmMaster(){
+  const rows=window._mRows;
+  const kK=v('m_kode'),nK=v('m_nama'),ctnK=v('m_ctn'),pacK=v('m_pac');
+  if(!kK||!nK||!ctnK){alert('Harap pilih kolom Kode, Nama, dan CTN!');return;}
+  masterData={};
+  rows.forEach(r=>{
+    const k=str(r[kK]);if(!k)return;
+    const ctnVal=num(r[ctnK])||1;
+    const pacVal=pacK?(num(r[pacK])||1):1;
+    masterData[k]={
+      ctnToPcs:ctnVal,
+      pacToPcs: (pacVal===ctnVal) ? 0 : pacVal, // kalau PAC sama dengan CTN, anggap tidak ada PAC
+      satuanBesar:'CTN',
+      satuanSedang:'PAC',
+      satuanKecil:'PCS',
+      nama:str(r[nK])||k
+    };
+  });
+  const count=Object.keys(masterData).length;
+  const now=new Date().toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  masterMeta={count,savedAt:now};
+  await sSet('master_data',masterData);
+  await sSet('master_meta',masterMeta);
+  showOK();closeModal();
+  alert(`✅ ${count} barang berhasil disimpan!`);
+}
+
+function loadTx(input){
+  const file=input.files[0];if(!file)return;
+  document.getElementById('txName').textContent='📄 '+file.name;
+  document.getElementById('txArea').classList.add('done');
+  parseFile(file,(headers,rows)=>{
+    txHeaders=headers;txRows=rows;
+    ['t_kode','t_toko','t_qty'].forEach(id=>fillSel(document.getElementById(id),headers,[{v:'',l:'— Pilih —'}]));
+    fillSel(document.getElementById('t_sat'),headers,[{v:'',l:'— Tidak ada —'}]);
+    guess('t_kode',headers,['kode','code','sku','id barang','kode barang','kode sku']);
+    guess('t_toko',headers,['toko','store','cabang','outlet','nama toko','dealer']);
+    guess('t_qty',headers,['qty','jumlah','quantity','stok','stock','total','amount']);
+    guess('t_sat',headers,['satuan','unit','uom','sat']);
+    document.getElementById('txMap').classList.remove('hidden');
+  });
+}
+
+function confirmTx(){
+  if(!Object.keys(masterData).length){alert('Master belum ada! Tap ⚙️ Kelola Master dulu.');return;}
+  const k=v('t_kode'),t=v('t_toko'),q=v('t_qty');
+  if(!k||!t||!q){alert('Pilih kolom Kode, Toko, dan Qty!');return;}
+  storeList=[...new Set(txRows.map(r=>str(r[t])).filter(Boolean))].sort();
+  selStores=new Set(storeList);
+  renderStores();
+  setStep(2);
+  document.getElementById('card3').classList.remove('hidden');
+  scroll('card3');
+}
+
+function renderStores(){
+  const grid=document.getElementById('storeGrid');
+  grid.innerHTML='';
+  storeList.forEach(s=>{
+    const div=document.createElement('div');
+    div.className='si'+(selStores.has(s)?' sel':'');
+    div.dataset.store=s;
+    div.innerHTML=`<div class="si-chk">${selStores.has(s)?'✓':''}</div><span class="si-name"></span>`;
+    div.querySelector('.si-name').textContent=s;
+    div.addEventListener('click',()=>togStore(s));
+    grid.appendChild(div);
+  });
+  document.getElementById('storeMeta').textContent=`${selStores.size} dari ${storeList.length} toko dipilih`;
+}
+function togStore(n){selStores.has(n)?selStores.delete(n):selStores.add(n);renderStores();}
+function selAll(b){selStores=b?new Set(storeList):new Set();renderStores();}
+
+function buatRekap(){
+  if(!selStores.size){alert('Pilih minimal 1 toko!');return;}
+  const kC=v('t_kode'),tC=v('t_toko'),qC=v('t_qty'),sC=v('t_sat');
+
+  // STEP 1: Sum per satuan dulu (CTN dengan CTN, PAC dengan PAC, PCS dengan PCS) - belum dikonversi
+  const perSatuan={}; // { kode: { besar: x, sedang: y, kecil: z } }
+  txRows.forEach(r=>{
+    const toko=str(r[tC]);
+    if(!selStores.has(toko))return;
+    const kode=str(r[kC]);if(!kode)return;
+    const qty=num(r[qC]);
+    if(!perSatuan[kode]) perSatuan[kode]={besar:0,sedang:0,kecil:0,tanpaSatuan:0};
+
+    const m=masterData[kode];
+    if(sC&&r[sC]&&m){
+      const sat=str(r[sC]).toLowerCase();
+      if(sat===(m.satuanBesar||'karton').toLowerCase()) perSatuan[kode].besar+=qty;
+      else if(sat===(m.satuanSedang||'box').toLowerCase()) perSatuan[kode].sedang+=qty;
+      else if(sat===(m.satuanKecil||'pcs').toLowerCase()) perSatuan[kode].kecil+=qty;
+      else perSatuan[kode].tanpaSatuan+=qty; // satuan tidak cocok master, anggap pcs langsung
+    } else {
+      // tidak ada kolom satuan / master tidak ditemukan -> qty dianggap sudah dalam pcs
+      perSatuan[kode].tanpaSatuan+=qty;
+    }
+  });
+
+  // STEP 2: Konversi masing-masing total per satuan ke PCS, baru di-sum jadi grand total PCS
+  rekapRes=Object.entries(perSatuan).map(([kode,s])=>{
+    const m=masterData[kode]||{nama:kode,ctnToPcs:1,pacToPcs:0,satuanBesar:'CTN',satuanSedang:'PAC',satuanKecil:'PCS'};
+    const rasioCtnKePcs = m.ctnToPcs||1;
+    const rasioPacKePcs = m.pacToPcs||0; // 0 artinya item ini tidak punya PAC
+
+    // qty PCS dari transaksi diambil apa adanya (kolom PCS master diabaikan/tidak jadi rasio)
+    const totalPcs = (s.besar*rasioCtnKePcs) + (s.sedang*rasioPacKePcs) + s.kecil + s.tanpaSatuan;
+
+    // STEP 3: Breakdown balik ke CTN, PAC, PCS
+    let rem=totalPcs,qB=0,qS=0,qK=0;
+    if(rasioCtnKePcs>0){qB=Math.floor(rem/rasioCtnKePcs);rem=rem-(qB*rasioCtnKePcs);}
+    // PAC di-skip total kalau rasioPacKePcs <= 0 (item tidak punya PAC)
+    if(rasioPacKePcs>0){qS=Math.floor(rem/rasioPacKePcs);rem=rem-(qS*rasioPacKePcs);}
+    else{qS=0;}
+    qK=Math.round(rem);
+
+    return{kode,nama:m.nama,qB,qS,qK,totalPcs,m};
+  }).sort((a,b)=>a.kode.localeCompare(b.kode));
+
+  const m0=rekapRes[0]?.m||{};
+  document.getElementById('thB').textContent=m0.satuanBesar||'Karton';
+  document.getElementById('thS').textContent=m0.satuanSedang||'Box';
+  document.getElementById('thK').textContent=m0.satuanKecil||'Pcs';
+  document.getElementById('sumRow').innerHTML=`
+    <div class="sum-box"><div class="sum-n">${selStores.size}</div><div class="sum-l">Toko</div></div>
+    <div class="sum-box"><div class="sum-n">${rekapRes.length}</div><div class="sum-l">Jenis Barang</div></div>
+    <div class="sum-box"><div class="sum-n">${rekapRes.reduce((a,b)=>a+b.totalPcs,0).toLocaleString()}</div><div class="sum-l">Total Pcs</div></div>`;
+  document.getElementById('rekapInfo').textContent=`Rekap dari: ${[...selStores].join(', ')}`;
+  renderBody(rekapRes);
+  setStep(3);
+  document.getElementById('card4').classList.remove('hidden');
+  scroll('card4');
+}
+
+function renderBody(data){
+  const tbody=document.getElementById('rekapBody');
+  tbody.innerHTML='';
+  data.forEach(d=>{
+    const tr=document.createElement('tr');
+    const td1=document.createElement('td');
+    const nameDiv=document.createElement('div');
+    nameDiv.className='nama-cell';
+    nameDiv.textContent=d.nama;
+    const kodeDiv=document.createElement('div');
+    kodeDiv.className='kode-cell';
+    kodeDiv.textContent=d.kode;
+    td1.appendChild(nameDiv);
+    td1.appendChild(kodeDiv);
+    const td2=document.createElement('td');
+    td2.className='qty';td2.textContent=d.qB;
+    const td3=document.createElement('td');
+    td3.className='qty';td3.textContent=d.qS;
+    const td4=document.createElement('td');
+    td4.className='qty';td4.textContent=d.qK;
+    tr.appendChild(td1);tr.appendChild(td2);tr.appendChild(td3);tr.appendChild(td4);
+    tbody.appendChild(tr);
+  });
+}
+function filterTbl(){
+  const q=document.getElementById('srch').value.toLowerCase();
+  renderBody(rekapRes.filter(d=>d.kode.toLowerCase().includes(q)||d.nama.toLowerCase().includes(q)));
+}
+function exportCSV(){
+  if(!rekapRes.length)return;
+  const m0=rekapRes[0].m;
+  const hdr=['Kode','Nama',m0.satuanBesar||'Karton',m0.satuanSedang||'Box',m0.satuanKecil||'Pcs','Total Pcs'];
+  const csv=[hdr,...rekapRes.map(d=>[d.kode,d.nama,d.qB,d.qS,d.qK,d.totalPcs])].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=`rekap_stok_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+function reset2(){
+  ['card3','card4'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+  document.getElementById('txFile').value='';
+  document.getElementById('txName').textContent='';
+  document.getElementById('txArea').classList.remove('done');
+  document.getElementById('txMap').classList.add('hidden');
+  txRows=[];storeList=[];selStores=new Set();rekapRes=[];
+  setStep(1);window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function setStep(done){
+  ['sp1','sp2','sp3','sp4'].forEach((id,i)=>{
+    const el=document.getElementById(id);
+    el.className='sp';
+    if(i<done)el.classList.add('done');
+    else if(i===done)el.classList.add('active');
+  });
+}
+function parseFile(file,cb){
+  const r=new FileReader();
+  r.onload=e=>{
+    const wb=XLSX.read(e.target.result,{type:'binary'});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(ws,{defval:''});
+    cb(Object.keys(rows[0]||{}),rows);
+  };
+  r.readAsBinaryString(file);
+}
+function fillSel(el,headers,extra=[]){
+  el.innerHTML='';
+  extra.forEach(e=>{
+    const opt=document.createElement('option');
+    opt.value=e.v;opt.textContent=e.l;
+    el.appendChild(opt);
+  });
+  headers.forEach(h=>{
+    const opt=document.createElement('option');
+    opt.value=h;opt.textContent=h;
+    el.appendChild(opt);
+  });
+}
+function guess(id,headers,kws){
+  const el=document.getElementById(id);
+  for(const kw of kws){const m=headers.find(h=>h.toLowerCase().includes(kw.toLowerCase()));if(m){el.value=m;return;}}
+}
+function v(id){return document.getElementById(id).value;}
+function str(x){return String(x||'').trim();}
+function num(x){return parseFloat(x)||0;}
+function scroll(id){setTimeout(()=>document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'}),100);}
+
+// Event wiring (no inline onclick to avoid string-injection issues with store names)
+document.getElementById('btnOpenModal').addEventListener('click',openModal);
+document.getElementById('btnCloseModal').addEventListener('click',closeModal);
+document.getElementById('btnClearMaster').addEventListener('click',clearMaster);
+document.getElementById('mFile').addEventListener('change',function(){loadMaster(this);});
+document.getElementById('mArea').addEventListener('click',()=>document.getElementById('mFile').click());
+document.getElementById('btnConfirmMaster').addEventListener('click',confirmMaster);
+document.getElementById('txFile').addEventListener('change',function(){loadTx(this);});
+document.getElementById('txArea').addEventListener('click',()=>document.getElementById('txFile').click());
+document.getElementById('btnConfirmTx').addEventListener('click',confirmTx);
+document.getElementById('btnSelAll').addEventListener('click',()=>selAll(true));
+document.getElementById('btnSelNone').addEventListener('click',()=>selAll(false));
+document.getElementById('btnBuatRekap').addEventListener('click',buatRekap);
+document.getElementById('srch').addEventListener('input',filterTbl);
+document.getElementById('btnExport').addEventListener('click',exportCSV);
+document.getElementById('btnReset').addEventListener('click',reset2);
+document.getElementById('btnDebug').addEventListener('click',debugKode);
+document.getElementById('masterModal').addEventListener('click',function(e){if(e.target===this)closeModal();});
+
+function debugKode(){
+  const kode=str(document.getElementById('dbgKode').value);
+  const out=document.getElementById('dbgOut');
+  out.style.display='block';
+  if(!kode){out.textContent='Masukkan kode barang dulu.';return;}
+
+  const m=masterData[kode];
+  let txt=`=== MASTER untuk kode "${kode}" ===\n`;
+  if(!m){
+    txt+='TIDAK DITEMUKAN di master barang!\n(Cek apakah kode persis sama, termasuk huruf besar/kecil dan spasi)';
+    out.textContent=txt;
+    return;
+  }
+  txt+=`Nama: ${m.nama}\n`;
+  txt+=`Rasio CTN->PCS: ${m.ctnToPcs}\n`;
+  txt+=`Rasio PAC->PCS: ${m.pacToPcs} ${m.pacToPcs===0?'(PAC di-skip)':''}\n`;
+  txt+=`Label satuan: besar="${m.satuanBesar}", sedang="${m.satuanSedang}", kecil="${m.satuanKecil}"\n\n`;
+
+  if(!txRows.length){
+    txt+='Belum ada data transaksi yang di-upload.';
+    out.textContent=txt;
+    return;
+  }
+
+  const kC=v('t_kode'),tC=v('t_toko'),qC=v('t_qty'),sC=v('t_sat');
+  txt+=`=== Kolom transaksi terpilih ===\nKode: "${kC}" | Toko: "${tC}" | Qty: "${qC}" | Satuan: "${sC}"\n\n`;
+
+  const rowsForKode=txRows.filter(r=>str(r[kC])===kode);
+  txt+=`=== Baris transaksi untuk kode ini (semua toko, ${rowsForKode.length} baris) ===\n`;
+  if(!rowsForKode.length){
+    txt+='TIDAK ADA baris transaksi dengan kode ini!\n(Cek apakah kode di file transaksi persis sama dengan kode di master)';
+    out.textContent=txt;
+    return;
+  }
+
+  const perSatuan={besar:0,sedang:0,kecil:0,tanpaSatuan:0};
+  rowsForKode.forEach(r=>{
+    const toko=str(r[tC]);
+    const masuk=selStores.has(toko);
+    const qty=num(r[qC]);
+    const satRaw=sC?str(r[sC]):'(tidak ada kolom satuan)';
+    let kategori='?';
+    if(masuk){
+      const sat=satRaw.toLowerCase();
+      if(sC&&r[sC]){
+        if(sat===(m.satuanBesar||'CTN').toLowerCase()){perSatuan.besar+=qty;kategori='BESAR/CTN';}
+        else if(sat===(m.satuanSedang||'PAC').toLowerCase()){perSatuan.sedang+=qty;kategori='SEDANG/PAC';}
+        else if(sat===(m.satuanKecil||'PCS').toLowerCase()){perSatuan.kecil+=qty;kategori='KECIL/PCS';}
+        else{perSatuan.tanpaSatuan+=qty;kategori='TIDAK COCOK -> dianggap PCS';}
+      } else {
+        perSatuan.tanpaSatuan+=qty;
+        kategori='(tanpa kolom satuan) -> dianggap PCS';
+      }
+    } else {
+      kategori='(toko TIDAK terpilih, dilewati)';
+    }
+    txt+=`  toko="${toko}" qty=${qty} satuan="${satRaw}" => ${kategori}\n`;
+  });
+
+  txt+=`\n=== Sum per satuan (toko terpilih saja) ===\n`;
+  txt+=`Total CTN(besar)=${perSatuan.besar} | Total PAC(sedang)=${perSatuan.sedang} | Total PCS(kecil)=${perSatuan.kecil} | Tanpa satuan=${perSatuan.tanpaSatuan}\n\n`;
+
+  const totalPcs=(perSatuan.besar*m.ctnToPcs)+(perSatuan.sedang*m.pacToPcs)+perSatuan.kecil+perSatuan.tanpaSatuan;
+  txt+=`=== Konversi ke total PCS ===\n`;
+  txt+=`${perSatuan.besar} x ${m.ctnToPcs} (rasio CTN) = ${perSatuan.besar*m.ctnToPcs}\n`;
+  txt+=`${perSatuan.sedang} x ${m.pacToPcs} (rasio PAC) = ${perSatuan.sedang*m.pacToPcs}\n`;
+  txt+=`+ ${perSatuan.kecil} (PCS langsung) + ${perSatuan.tanpaSatuan} (tanpa satuan)\n`;
+  txt+=`GRAND TOTAL PCS = ${totalPcs}\n\n`;
+
+  let rem=totalPcs,qB=0,qS=0,qK=0;
+  if(m.ctnToPcs>0){qB=Math.floor(rem/m.ctnToPcs);rem=rem-(qB*m.ctnToPcs);}
+  if(m.pacToPcs>0){qS=Math.floor(rem/m.pacToPcs);rem=rem-(qS*m.pacToPcs);}
+  qK=Math.round(rem);
+  txt+=`=== Breakdown balik ===\n`;
+  txt+=`HASIL AKHIR: ${qB} CTN, ${qS} PAC, ${qK} PCS`;
+
+  out.textContent=txt;
+}
+
+init();
+</script>
+</body>
+</html>
